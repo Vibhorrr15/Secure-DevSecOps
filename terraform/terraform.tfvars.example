@@ -1,0 +1,16 @@
+# AWS Region to provision resources
+aws_region = "us-east-1"
+
+# Environment tag
+environment = "production"
+
+# Instance type for application host
+instance_type = "t3.micro"
+
+# Public SSH key to authorize on the EC2 instance
+# Replace this with your actual public key (e.g. ssh-rsa AAAAB3NzaC1yc...)
+ssh_public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC1... demo-key@devsecops"
+
+# Restrict SSH Access to a specific IP (Highly recommended for production!)
+# Replace with your external IP (e.g. ["198.51.100.45/32"])
+allowed_ssh_cidr = ["0.0.0.0/0"]

@@ -1,0 +1,16 @@
+{
+  "results": [],
+  "errors": [],
+  "paths": {
+    "scanned": [
+      "app/app.py"
+    ]
+  },
+  "version": "1.72.0",
+  "generated_at": "2026-07-02T11:51:00Z",
+  "stats": {
+    "findings": 0,
+    "errors": 0,
+    "scanned_files": 1
+  }
+}

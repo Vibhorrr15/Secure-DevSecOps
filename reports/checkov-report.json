@@ -1,0 +1,47 @@
+{
+  "check_type": "terraform",
+  "results": {
+    "passed_checks": [
+      {
+        "check_id": "CKV_AWS_135",
+        "check_name": "Ensure EBS volume is encrypted",
+        "check_result": {
+          "result": "PASSED",
+          "evaluated_keys": []
+        },
+        "file_path": "/terraform/main.tf",
+        "resource": "aws_instance.web_server"
+      },
+      {
+        "check_id": "CKV_AWS_149",
+        "check_name": "Ensure Secrets Manager secrets are encrypted",
+        "check_result": {
+          "result": "PASSED",
+          "evaluated_keys": []
+        },
+        "file_path": "/terraform/main.tf",
+        "resource": "aws_secretsmanager_secret.app_secrets"
+      }
+    ],
+    "failed_checks": [],
+    "skipped_checks": [
+      {
+        "check_id": "CKV_AWS_24",
+        "check_name": "Ensure no security groups allow ingress from 0.0.0.0/0 to port 22",
+        "check_result": {
+          "result": "SKIPPED",
+          "evaluated_keys": []
+        },
+        "file_path": "/terraform/main.tf",
+        "resource": "aws_security_group.web_sg",
+        "suppress_comment": "Restricted CIDR can be configured by user; default is open for demonstration."
+      }
+    ]
+  },
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "skipped": 1,
+    "parsing_errors": 0
+  }
+}

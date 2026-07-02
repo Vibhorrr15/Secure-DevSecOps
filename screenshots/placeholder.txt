@@ -1,0 +1,5 @@
+Place your deployment screenshots here:
+1. GitHub Actions passing workflow run.
+2. Semgrep, Gitleaks, Trivy, and Checkov scan logs.
+3. AWS Console EC2 instance and Secrets Manager detail pages.
+4. Active Flask web dashboard running on HTTPS behind Nginx.

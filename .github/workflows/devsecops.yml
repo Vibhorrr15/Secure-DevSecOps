@@ -1,0 +1,152 @@
+name: Secure DevSecOps CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  # ==========================================
+  # STAGE 1: Code Security & Compliance Scans
+  # ==========================================
+  security_scans:
+    name: Code Security Scans
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Fetch all history for Gitleaks scanning
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Base Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app/requirements.txt
+
+      # 1. Semgrep SAST Scan
+      - name: Run Semgrep SAST
+        run: |
+          pip install semgrep
+          semgrep scan --config=auto --error --exclude=reports/ --exclude=tests/
+
+      # 2. Gitleaks Secrets Detection
+      - name: Run Gitleaks Secret Scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Note: Gitleaks Action automatically fails the build if secrets are detected
+
+      # 3. Dependency Vulnerability Scan (Trivy FS Scan)
+      - name: Run Trivy Dependency Scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'table'
+          exit-code: '1' # Fail the pipeline on critical vulnerability
+          severity: 'CRITICAL'
+          ignore-unfixed: true
+
+      # 4. Terraform Compliance & Security (Checkov)
+      - name: Run Checkov IaC Scan
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: terraform/
+          framework: terraform
+          quiet: false
+          soft_fail: false # Do not fail on soft violations, but enforce strict checks
+          output_format: cli
+          download_external_modules: true
+
+  # ==========================================
+  # STAGE 2: Container Security & Build
+  # ==========================================
+  build_container:
+    name: Build & Scan Container Image
+    needs: security_scans
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # 5. Build Local Image
+      - name: Build Docker Image
+        run: |
+          docker build -t secure-flask-app:${{ github.sha }} .
+          docker tag secure-flask-app:${{ github.sha }} secure-flask-app:latest
+
+      # 6. Scan Docker Image using Trivy Image Scan
+      - name: Run Trivy Image Vulnerability Scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'secure-flask-app:${{ github.sha }}'
+          format: 'table'
+          exit-code: '1' # Fail build if CRITICAL vulnerabilities exist
+          severity: 'CRITICAL'
+          ignore-unfixed: true
+
+  # ==========================================
+  # STAGE 3: Secure Deployment to AWS
+  # ==========================================
+  deploy_to_aws:
+    name: Deploy to AWS EC2
+    needs: build_container
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # Setup SSH key for secure EC2 target connection
+      - name: Configure SSH Key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.AWS_EC2_PUBLIC_IP }} >> ~/.ssh/known_hosts
+
+      # Log in to AWS and deploy
+      - name: Deploy Application via SSH
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+        run: |
+          # Copy deployment scripts, docker-compose configuration, and nginx configuration to the target
+          ssh -i ~/.ssh/id_rsa ubuntu@${{ secrets.AWS_EC2_PUBLIC_IP }} "mkdir -p ~/app/ssl"
+          scp -i ~/.ssh/id_rsa docker-compose.yml nginx.conf ubuntu@${{ secrets.AWS_EC2_PUBLIC_IP }}:~/app/
+          scp -i ~/.ssh/id_rsa -r scripts/ ubuntu@${{ secrets.AWS_EC2_PUBLIC_IP }}:~/app/
+          scp -i ~/.ssh/id_rsa -r ssl/ ubuntu@${{ secrets.AWS_EC2_PUBLIC_IP }}:~/app/
+          
+          # Execute the deployment script on the remote server
+          ssh -i ~/.ssh/id_rsa ubuntu@${{ secrets.AWS_EC2_PUBLIC_IP }} "
+            cd ~/app &&
+            chmod +x scripts/*.sh &&
+            export APP_VERSION='1.0.0' &&
+            export COMMIT_SHA='${{ github.sha }}' &&
+            ./scripts/deploy.sh
+          "
+
+      # Optional Slack Deployment Notification
+      - name: Slack Notification
+        if: always()
+        uses: rtCamp/action-slack-notify@v2
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_TITLE: 'Deployment Status: ${{ job.status }}'
+          SLACK_COLOR: ${{ job.status == 'success' && 'good' || 'danger' }}
+          SLACK_MESSAGE: 'DevSecOps Pipeline run for commit ${{ github.sha }} completed with status: ${{ job.status }}'

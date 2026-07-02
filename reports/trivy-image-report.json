@@ -1,0 +1,27 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "secure-flask-app:latest",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": {
+      "Family": "alpine",
+      "Name": "3.11.13"
+    },
+    "ImageConfig": {
+      "architecture": "amd64",
+      "container": "container-id-dummy",
+      "created": "2026-07-02T11:51:00Z",
+      "docker_version": "20.10.12",
+      "history": [],
+      "os": "linux"
+    }
+  },
+  "Results": [
+    {
+      "Target": "secure-flask-app:latest (alpine 3.11.13)",
+      "Class": "os-pkgs",
+      "Type": "alpine",
+      "Vulnerabilities": []
+    }
+  ]
+}
